@@ -1,7 +1,8 @@
 export interface Category {
   _id: string;
   name: string;
-  image: string;
+  slug?: string;
+  image?: string;
 }
 
 export interface SubCategory {
@@ -13,7 +14,7 @@ export interface SubCategory {
 export interface Brand {
   _id: string;
   name: string;
-  image: string;
+  image?: string;
 }
 
 export interface Product {
@@ -23,39 +24,56 @@ export interface Product {
   quantity: number;
   sold: number;
   price: number;
-  ratingsAverage: number;
+  priceAfterDiscount?: number;
+  ratingsAverage?: number;
   ratingsQuantity: number;
   imageCover: string;
   images: string[];
-  category: Category;
+  category: Category | null;
   colors: string[];
-  brand?: Brand;
+  brand?: Brand | null;
   slug: string;
   createdAt?: string;
   updatedAt?: string;
-  subcategories?: any;
+  subcategories?: string[];
 }
 
-export type PaginationResult = {
+export interface PaginationResult {
   currentPage: number;
   limit: number;
-  next: any;
   numberOfPages: number;
-};
-
-export type RangeQueries = {
-  field: string;
-  operator: 'gt' | 'gte' | 'lt' | 'lte';
-  value: number;
-};
-
-export interface InitialState {
-  AllProducts: Product[];
-  Categoryname: string;
-  PaginationResult: PaginationResult;
-  Status: 'idle' | 'loading' | 'fulfilled' | 'failed';
-  searchKeywords: string;
-  sorting: string[];
-  rangeQueries: RangeQueries[];
-  Error: any;
+  totalResults?: number;
+  next?: number;
+  prev?: number;
 }
+
+export interface ListResponse<T> {
+  results: number;
+  paginationResult: PaginationResult;
+  data: T[];
+}
+
+/** A cart line as returned by the backend (product is populated). */
+export interface CartItem {
+  _id: string;
+  product: Pick<Product, '_id' | 'title' | 'imageCover' | 'price' | 'quantity'> | null;
+  quantity: number;
+  color: string;
+  price: number;
+}
+
+export interface Cart {
+  _id?: string;
+  cartItems: CartItem[];
+  totalCartPrice: number;
+  totalPriceAfterDiscount?: number;
+}
+
+export interface User {
+  _id: string;
+  name: string;
+  email: string;
+  role: 'user' | 'manager' | 'admin';
+}
+
+export type LoadStatus = 'idle' | 'loading' | 'succeeded' | 'failed';

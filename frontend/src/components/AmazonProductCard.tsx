@@ -1,12 +1,15 @@
 "use client"
 
 import React from 'react';
-import Image from 'next/image';
+import Link from 'next/link';
 import { useAppDispatch } from '@/redux/store';
 import { addToCart } from '@/redux/thunk';
 import { Product } from '@/types';
 import StarRating from './StarRating';
+import Price from './Price';
 import { toast } from 'react-toastify';
+import { useRequireAuth } from '@/hooks/useRequireAuth';
+import ProductImage from '@/components/ProductImage';
 
 interface AmazonProductCardProps {
     product: Product;
@@ -14,53 +17,53 @@ interface AmazonProductCardProps {
 
 const AmazonProductCard = ({ product }: AmazonProductCardProps) => {
     const dispatch = useAppDispatch();
+    const requireAuth = useRequireAuth();
+    const href = `/product/${product._id}`;
 
-    const handleAddToCart = () => {
-        dispatch(addToCart({ productId: product._id, color: 'auto' }));
-        toast.success(`Added ${product.title} to cart`);
+    const handleAddToCart = async () => {
+        if (!requireAuth()) return;
+        try {
+            await dispatch(addToCart({ productId: product._id, color: product.colors?.[0] })).unwrap();
+            toast.success(`Added ${product.title} to cart`);
+        } catch (message) {
+            toast.error(String(message));
+        }
     };
 
     return (
         <div className="bg-white border border-[#DDD] hover:border-[#e77600] group flex flex-col h-full rounded shadow-sm hover:shadow-md transition-all">
-            {/* Image Container */}
-            <div className="h-64 p-4 flex items-center justify-center bg-white">
-                <div className="relative w-full h-full">
-                    <img
-                        src={product.imageCover}
-                        alt={product.title}
-                        className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
-                    />
-                </div>
-            </div>
+            {/* Image */}
+            <Link href={href} className="h-64 p-4 flex items-center justify-center bg-white">
+                <ProductImage
+                    src={product.imageCover}
+                    alt={product.title}
+                    loading="lazy"
+                    className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
+                />
+            </Link>
 
             {/* Content */}
             <div className="p-4 flex flex-col flex-1 border-t border-[#DDD]">
-                <h3 className="text-sm font-medium text-[#0f1111] line-clamp-2 h-10 mb-1 group-hover:text-[#C45500] cursor-pointer">
+                <Link href={href} className="text-sm font-medium text-[#0f1111] line-clamp-2 h-10 mb-1 hover:text-[#C45500]">
                     {product.title}
-                </h3>
+                </Link>
 
-                {/* Rating */}
                 <div className="mb-1">
-                    <StarRating rating={product.ratingsAverage} count={product.ratingsQuantity} />
+                    <StarRating rating={product.ratingsAverage ?? 0} count={product.ratingsQuantity} />
                 </div>
 
-                {/* Price */}
-                <div className="flex items-start gap-0.5 mb-2">
-                    <span className="text-xs font-medium mt-1">$</span>
-                    <span className="text-2xl font-bold">{Math.floor(product.price)}</span>
-                    <span className="text-xs font-medium mt-1">{(product.price % 1).toFixed(2).split('.')[1]}</span>
+                <div className="mb-2">
+                    <Price value={product.price} />
                 </div>
 
-                {/* Prime Mock */}
-                <div className="flex items-center gap-1 mb-3">
-                    <span className="bg-[#00A8E1] text-white text-[10px] font-bold px-1 rounded-sm italic">prime</span>
-                    <span className="text-xs text-[#565959]">Get it as soon as Tomorrow</span>
-                </div>
+                <p className="text-xs text-[#565959] mb-3">
+                    {product.quantity > 0 ? 'FREE delivery on eligible orders' : <span className="text-[#B12704]">Currently unavailable</span>}
+                </p>
 
-                {/* Button */}
                 <button
                     onClick={handleAddToCart}
-                    className="mt-auto w-full bg-[#FFD814] hover:bg-[#F7CA00] border border-[#FCD200] rounded-full py-1.5 text-xs font-medium text-[#0f1111] shadow-sm active:shadow-inner"
+                    disabled={product.quantity <= 0}
+                    className="mt-auto w-full bg-[#FFD814] hover:bg-[#F7CA00] disabled:opacity-50 disabled:cursor-not-allowed border border-[#FCD200] rounded-full py-1.5 text-xs font-medium text-[#0f1111] shadow-sm active:shadow-inner"
                 >
                     Add to Cart
                 </button>

@@ -1,153 +1,109 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
-import axios from 'axios';
+import api, { getErrorMessage } from '@/api/axios-config';
+import { Cart, Product } from '@/types';
 
-// Automatically attach token to each request
-axios.interceptors.request.use(config => {
-  const token = localStorage.getItem('usertoken');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  
-  return config;
-});
+type CartResponse = { data: Cart };
 
-export const getSpecificProduct = createAsyncThunk(
-  'products/getSpecificProduct',
-  async (id: string, thunkAPI) => {
-    try {
-      const response = await axios.get(`http://localhost:8000/api/v1/products/${id}`);
-      console.log(response.data.data)
-      return response.data.data; // Make sure your API returns the product in `data.data`
-    } catch (error: any) {
-      return thunkAPI.rejectWithValue(error.response?.data?.message || 'Failed to fetch product');
-    }
-  }
-);
+/* ------------------------------- Wishlist -------------------------------- */
 
-/*
-https://f.nooncdn.com/p/pnsku/N70106183V/45/_/1726043631/3064c465-3457-42ef-a234-0b6382365281.jpg?width=800
- 
-
-https://f.nooncdn.com/p/pnsku/N70106183V/45/_/1725964086/f5afadb8-ea47-41c4-88a2-45e5c2a94b2d.jpg?width=320
-https://f.nooncdn.com/p/pnsku/N70106183V/45/_/1726043633/319cd40e-a492-48e9-8f02-ea9a3376922e.jpg?width=320
-https://f.nooncdn.com/p/pnsku/N70106183V/45/_/1726043631/3064c465-3457-42ef-a234-0b6382365281.jpg?width=320
-
-
-
-
-
-*/
-export const fetchWishListProducts = createAsyncThunk(
+export const fetchWishListProducts = createAsyncThunk<Product[], void, { rejectValue: string }>(
   'wishList/fetchWishListProducts',
   async (_, thunkAPI) => {
     try {
-      const response = await axios.get('http://localhost:8000/api/v1/wishlist');
-      return response.data.data;
-    } catch (error: any) {
-      return thunkAPI.rejectWithValue(error.response?.data || error.message);
+      const response = await api.get('/wishlist');
+      return response.data.data as Product[];
+    } catch (error) {
+      return thunkAPI.rejectWithValue(getErrorMessage(error, 'Failed to load wishlist'));
     }
   }
 );
 
-export const deleteProductFromWishList = createAsyncThunk(
-  'wishList/deleteProductFromWishList',
-  async (productID: string, thunkAPI) => {
-    try {
-      await axios.delete(`http://localhost:8000/api/v1/wishlist/${productID}`);
-      return productID;
-    } catch (error: any) {
-      return thunkAPI.rejectWithValue(error.response?.data || error.message);
-    }
-  }
-);
-
-export const addProductToWishList = createAsyncThunk(
+export const addProductToWishList = createAsyncThunk<Product[], string, { rejectValue: string }>(
   'wishList/addProductToWishList',
-  async (productID: string, thunkAPI) => {
+  async (productId, thunkAPI) => {
     try {
-      const response = await axios.post('http://localhost:8000/api/v1/wishlist', {
-        productId: productID
-      });
-      return response.data;
-    } catch (error: any) {
-      return thunkAPI.rejectWithValue(error.response?.data || error.message);
+      await api.post('/wishlist', { productId });
+      // The add endpoint only returns ids; refetch to get full products
+      const response = await api.get('/wishlist');
+      return response.data.data as Product[];
+    } catch (error) {
+      return thunkAPI.rejectWithValue(getErrorMessage(error, 'Failed to add to wishlist'));
     }
   }
 );
 
-export const addToCart = createAsyncThunk(
-  'Cart/addToCart',
-  async (payload: { productId: string; color: string }, thunkAPI) => {
+export const deleteProductFromWishList = createAsyncThunk<string, string, { rejectValue: string }>(
+  'wishList/deleteProductFromWishList',
+  async (productId, thunkAPI) => {
     try {
-      
-      const response = await axios.post('http://localhost:8000/api/v1/cart', {
-        productId: payload.productId,
-        color: payload.color
-      });
-      
-      return response.data.data
-    }
-    catch (error: any) {
-      return thunkAPI.rejectWithValue(error.response?.data || error.message);
+      await api.delete(`/wishlist/${productId}`);
+      return productId;
+    } catch (error) {
+      return thunkAPI.rejectWithValue(getErrorMessage(error, 'Failed to remove from wishlist'));
     }
   }
-)
+);
 
-export const fetchCartProducts = createAsyncThunk(
-  'Cart/fetchCartProducts',
+/* --------------------------------- Cart ---------------------------------- */
+// Every cart endpoint on the backend returns the whole (populated) cart in `data`.
+
+export const fetchCartProducts = createAsyncThunk<Cart, void, { rejectValue: string }>(
+  'cart/fetchCartProducts',
   async (_, thunkAPI) => {
     try {
-      const response = await axios.get('http://localhost:8000/api/v1/cart');
-      
-      const cartItems = response.data.data.cartItems;
-      const totalCartPrice = response.data.data.totalCartPrice;
-
-      console.log({
-        cartItems: cartItems,
-        totalCartPrice,
-      })
-      return {
-        cartItems: cartItems,
-        totalCartPrice,
-      };
-    } catch (error: any) {
-      return thunkAPI.rejectWithValue(error.response?.data || error.message);
+      const response = await api.get<CartResponse>('/cart');
+      return response.data.data;
+    } catch (error) {
+      return thunkAPI.rejectWithValue(getErrorMessage(error, 'Failed to load cart'));
     }
   }
 );
 
-// In your thunk.ts
-export const updateCartItemQuantity = createAsyncThunk(
-  'cart/updateCartItemQuantity',
-  async (payload: { quantity: number, itemId: string }, thunkAPI) => {
+export const addToCart = createAsyncThunk<
+  Cart,
+  { productId: string; color?: string },
+  { rejectValue: string }
+>('cart/addToCart', async ({ productId, color = '' }, thunkAPI) => {
+  try {
+    const response = await api.post<CartResponse>('/cart', { productId, color });
+    return response.data.data;
+  } catch (error) {
+    return thunkAPI.rejectWithValue(getErrorMessage(error, 'Failed to add to cart'));
+  }
+});
+
+export const updateCartItemQuantity = createAsyncThunk<
+  Cart,
+  { itemId: string; quantity: number },
+  { rejectValue: string }
+>('cart/updateCartItemQuantity', async ({ itemId, quantity }, thunkAPI) => {
+  try {
+    const response = await api.put<CartResponse>(`/cart/${itemId}`, { quantity });
+    return response.data.data;
+  } catch (error) {
+    return thunkAPI.rejectWithValue(getErrorMessage(error, 'Failed to update quantity'));
+  }
+});
+
+export const removeFromCart = createAsyncThunk<Cart, { itemId: string }, { rejectValue: string }>(
+  'cart/removeFromCart',
+  async ({ itemId }, thunkAPI) => {
     try {
-      const response = await axios.put(
-        `http://localhost:8000/api/v1/cart/${payload.itemId}`,
-        { quantity: payload.quantity }
-      );
-      
-      return {
-        updatedItem: response.data.data.updatedItem,
-        cartItems: response.data.data.cartItems,
-        totalCartPrice: response.data.data.totalCartPrice
-      };
-    } catch (error: any) {
-      return thunkAPI.rejectWithValue(error.response?.data?.message || 'Update failed');
+      const response = await api.delete<CartResponse>(`/cart/${itemId}`);
+      return response.data.data;
+    } catch (error) {
+      return thunkAPI.rejectWithValue(getErrorMessage(error, 'Failed to remove item'));
     }
   }
 );
 
-export const removeFromCart = createAsyncThunk(
-  'Cart/removeFromCart',
-  async (payload: { itemId: string }, thunkAPI) => {
+export const clearCartOnServer = createAsyncThunk<void, void, { rejectValue: string }>(
+  'cart/clearCartOnServer',
+  async (_, thunkAPI) => {
     try {
-      const response = await axios.delete(
-        `http://localhost:8000/api/v1/cart/${payload.itemId}`
-      );
-      const totalCartPrice = response.data.data.totalCartPrice;
-      return { id: payload.itemId, totalCartPrice };
-    } catch (error: any) {
-      return thunkAPI.rejectWithValue(error.response?.data || error.message);
+      await api.delete('/cart');
+    } catch (error) {
+      return thunkAPI.rejectWithValue(getErrorMessage(error, 'Failed to clear cart'));
     }
   }
 );

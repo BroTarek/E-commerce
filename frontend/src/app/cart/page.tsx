@@ -1,33 +1,39 @@
 'use client';
 
-import { useAppDispatch, useAppSelector } from '@/redux/store';
-import { selectCartProducts, selectCartStatus, selectCartError } from '@/redux/cartSlice';
-import { fetchCartProducts } from '@/redux/thunk';
+import Link from 'next/link';
 import { useEffect } from 'react';
-import CartItemWrapper from './CartItemWrapper';
+import { useAppDispatch, useAppSelector } from '@/redux/store';
+import { selectCartError, selectCartItemIds, selectCartStatus } from '@/redux/cartSlice';
+import { fetchCartProducts } from '@/redux/thunk';
+import CartItem from '@/components/CartItem';
 import CartLayout from './CartLayout';
 
 export default function CartPage() {
   const dispatch = useAppDispatch();
-  const cartProducts = useAppSelector(selectCartProducts);
+  const itemIds = useAppSelector(selectCartItemIds);
   const status = useAppSelector(selectCartStatus);
   const error = useAppSelector(selectCartError);
 
+  // Refresh on visit (prices or stock may have changed)
   useEffect(() => {
     dispatch(fetchCartProducts());
   }, [dispatch]);
 
-  if (status === 'loading') return <CartLayout><p>Loading your Cart...</p></CartLayout>;
-  if (status === 'failed') return <CartLayout><p className="text-red-500">Error: {error}</p></CartLayout>;
-  if (cartProducts.length === 0) return <CartLayout><p>Your cart is empty.</p></CartLayout>;
-
-  return (
-    <CartLayout>
-      <div className="space-y-4">
-        {cartProducts.map((item) => (
-          <CartItemWrapper key={item._id} itemId={item._id} />
-        ))}
+  let content: React.ReactNode;
+  if (status === 'failed') {
+    content = <p className="text-red-600">Error: {error}</p>;
+  } else if (itemIds.length === 0) {
+    content = status === 'succeeded' ? (
+      <div className="py-6">
+        <p className="text-lg mb-2">Your cart is empty.</p>
+        <Link href="/products" className="text-sm text-[#007185] hover:text-[#C45500] hover:underline">Continue shopping</Link>
       </div>
-    </CartLayout>
-  );
+    ) : (
+      <p className="text-[#565959]">Loading your cart...</p>
+    );
+  } else {
+    content = itemIds.map((id) => <CartItem key={id} itemId={id} />);
+  }
+
+  return <CartLayout>{content}</CartLayout>;
 }

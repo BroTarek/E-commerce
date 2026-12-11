@@ -1,27 +1,20 @@
-import { configureStore, ThunkAction, Action } from '@reduxjs/toolkit';
+import { configureStore } from '@reduxjs/toolkit';
 import { useDispatch, useSelector, TypedUseSelectorHook } from 'react-redux';
 
-import productsSliceReducer from '@/redux/productsSlice'; // Adjust path as needed
-import wishListReducer from '@/redux/wishListSlice'; // Adjust path as needed
-import cartReducer from '@/redux/cartSlice'; // Adjust path as needed
+import wishListReducer from '@/redux/wishListSlice';
+import cartReducer from '@/redux/cartSlice';
 
+// Server data (products, categories) lives in React Query; Redux holds the
+// user's cart and wishlist.
 export const store = configureStore({
   reducer: {
-    
-    Product:productsSliceReducer,
     wishList: wishListReducer,
-    Cart:cartReducer
-  }
+    cart: cartReducer,
+  },
 });
 
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;
-export type AppThunk<ReturnType = void> = ThunkAction<
-  ReturnType,
-  RootState,
-  unknown,
-  Action<string>
->;
 
 export const useAppDispatch: () => AppDispatch = useDispatch;
 export const useAppSelector: TypedUseSelectorHook<RootState> = useSelector;

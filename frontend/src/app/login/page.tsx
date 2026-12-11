@@ -1,126 +1,13 @@
-"use client"
+import { Suspense } from 'react'
+import AuthShell from '@/components/AuthShell'
+import LoginForm from '@/components/auth/LoginForm'
 
-import React, { useState } from 'react'
-import api from '@/api/axios-config'
-import { useRouter } from 'next/navigation'
-import { loginSchema, LoginFormData } from '@/lib/validations'
-import { z } from 'zod'
-import { toast } from 'react-toastify'
-import Link from 'next/link'
-
-const LoginPage = () => {
-  const router = useRouter()
-  const [errors, setErrors] = useState<Partial<Record<keyof LoginFormData, string>>>({})
-  const [form, setForm] = useState<LoginFormData>({
-    email: "",
-    password: ""
-  })
-
-  const handleLoginForm = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setErrors({})
-
-    try {
-      loginSchema.parse(form)
-      const response = await api.post("/auth/login", form);
-      const { data, token } = response.data
-      localStorage.setItem("usertoken", token)
-      localStorage.setItem("userData", JSON.stringify(data))
-      toast.success("Welcome back!")
-      router.push("/home")
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        const formattedErrors: any = {}
-        error.issues.forEach((issue) => {
-          if (issue.path[0]) formattedErrors[issue.path[0]] = issue.message
-        })
-        setErrors(formattedErrors)
-      } else {
-        toast.error("Login failed. Please check your credentials.")
-      }
-    }
-  }
-
+export default function LoginPage() {
   return (
-    <div className="min-h-screen bg-white flex flex-col items-center pt-10 px-4">
-      {/* Logo */}
-      <Link href="/home" className="mb-6">
-        <span className="text-3xl font-bold italic text-black">amazon<span className="text-[#FF9900]">clone</span></span>
-      </Link>
-
-      <div className="max-w-[350px] w-full border border-[#DDD] rounded-md p-6 shadow-sm">
-        <h1 className="text-3xl font-normal text-[#0f1111] mb-4">Sign in</h1>
-
-        <form onSubmit={handleLoginForm} className="space-y-4">
-          <div>
-            <label className="block text-sm font-bold text-[#0f1111] mb-1">Email or mobile phone number</label>
-            <input
-              type="email"
-              className={`w-full border border-gray-400 rounded-sm px-3 py-1.5 outline-none focus:ring-1 focus:ring-[#e77600] focus:border-[#e77600] shadow-sm text-sm ${errors.email ? 'border-red-600' : ''}`}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-            />
-            {errors.email && <p className="text-red-600 text-xs mt-1">{errors.email}</p>}
-          </div>
-
-          <div>
-            <div className="flex justify-between items-center mb-1">
-              <label className="text-sm font-bold text-[#0f1111]">Password</label>
-              <Link href="#" className="text-xs text-[#007185] hover:text-[#C45500] hover:underline">Forgot your password?</Link>
-            </div>
-            <input
-              type="password"
-              className={`w-full border border-gray-400 rounded-sm px-3 py-1.5 outline-none focus:ring-1 focus:ring-[#e77600] focus:border-[#e77600] shadow-sm text-sm ${errors.password ? 'border-red-600' : ''}`}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-            />
-            {errors.password && <p className="text-red-600 text-xs mt-1">{errors.password}</p>}
-          </div>
-
-          <button
-            type="submit"
-            className="w-full bg-[#FFD814] hover:bg-[#F7CA00] border border-[#A88734] rounded-sm py-1.5 text-sm shadow-sm active:shadow-inner"
-          >
-            Sign in
-          </button>
-
-          <p className="text-xs text-[#0f1111] leading-relaxed">
-            By continuing, you agree to Amazon Clone's <span className="text-[#007185] hover:underline cursor-pointer">Conditions of Use</span> and <span className="text-[#007185] hover:underline cursor-pointer">Privacy Notice</span>.
-          </p>
-
-          <div className="pt-4 border-t border-[#EEE]">
-            <details className="text-xs text-[#007185] cursor-pointer hover:text-[#C45500] group">
-              <summary className="hover:underline list-none flex items-center gap-1">
-                <span className="border-l-4 border-l-gray-400 border-y-4 border-y-transparent group-open:rotate-90 transition-transform"></span>
-                Need help?
-              </summary>
-            </details>
-          </div>
-        </form>
-      </div>
-
-      <div className="max-w-[350px] w-full mt-6">
-        <div className="relative flex items-center justify-center mb-4">
-          <div className="absolute inset-0 border-t border-[#DDD]"></div>
-          <span className="relative bg-white px-2 text-xs text-gray-500">New to Amazon?</span>
-        </div>
-        <Link
-          href="/sign-up"
-          className="block w-full text-center bg-[#f0f2f2] hover:bg-[#e3e6e6] border border-[#D5D9D9] rounded-sm py-1.5 text-sm shadow-sm active:shadow-inner"
-        >
-          Create your Amazon account
-        </Link>
-      </div>
-
-      {/* Footer */}
-      <div className="mt-10 py-6 w-full border-t border-[#EEE] bg-gradient-to-t from-gray-50 to-white flex flex-col items-center gap-4">
-        <div className="flex gap-6 text-xs text-[#007185]">
-          <span className="hover:underline cursor-pointer">Conditions of Use</span>
-          <span className="hover:underline cursor-pointer">Privacy Notice</span>
-          <span className="hover:underline cursor-pointer">Help</span>
-        </div>
-        <p className="text-[10px] text-gray-500">© 1996-2026, AmazonClone.com, Inc. or its affiliates</p>
-      </div>
-    </div>
+    <AuthShell>
+      <Suspense>
+        <LoginForm />
+      </Suspense>
+    </AuthShell>
   )
 }
-
-export default LoginPage

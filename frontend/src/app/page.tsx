@@ -1,11 +1,5 @@
-"use client"
-import React from 'react'
+import { redirect } from 'next/navigation';
 
-import SignUpPage from './sign-up/page'
-const page = () => {
-  return (
-    <SignUpPage />
-  )
+export default function RootPage() {
+  redirect('/home');
 }
-
-export default page
