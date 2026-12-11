@@ -1,0 +1,7 @@
+[
+  { "_id": "687fa88bb4cdebcf4c8ef96d", "name": "Beauty & Personal Care", "slug": "beauty-and-personal-care", "image": "Beauty&PersonalCare.jpg" },
+  { "_id": "687fa8b0b4cdebcf4c8ef970", "name": "Electronics", "slug": "electronics", "image": "electronics.jpg" },
+  { "_id": "687fa8d7b4cdebcf4c8ef973", "name": "Fashion", "slug": "fashion", "image": "Fashion.jpg" },
+  { "_id": "687fa8f9b4cdebcf4c8ef976", "name": "Home & Kitchen", "slug": "home-and-kitchen", "image": "Home&Kitchen.jpg" },
+  { "_id": "687fa942b4cdebcf4c8ef97c", "name": "Toys & Games", "slug": "toys-and-games", "image": "Toys&Games.jpg" }
+]

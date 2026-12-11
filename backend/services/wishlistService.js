@@ -14,7 +14,6 @@ exports.addProductToWishlist = asyncHandler(async (req, res, next) => {
     },
     { new: true }
   );
-  console.log(user)
   res.status(200).json({
     status: 'success',
     message: 'Product added successfully to your wishlist.',

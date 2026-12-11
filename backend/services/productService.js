@@ -70,7 +70,10 @@ exports.resizeProductImages = asyncHandler(async (req, res, next) => {
 });
 
 exports.authenticateUser = asyncHandler(async (req, res, next) => {
-  const token = req.headers.authorization.split(" ")[1];
+  const token =
+    req.headers.authorization && req.headers.authorization.startsWith('Bearer')
+      ? req.headers.authorization.split(' ')[1]
+      : undefined;
 
   if (!token) {
     return next(new ApiError("No token provided", 401));

@@ -10,24 +10,48 @@ const calcTotalCartPrice = (cart) => {
   cart.cartItems.forEach((item) => {
     totalPrice += item.quantity * item.price;
   });
-  cart.totalCartPrice = totalPrice;
+  // Round to cents to avoid floating point noise (e.g. 2699.9700000000003)
+  cart.totalCartPrice = Math.round(totalPrice * 100) / 100;
   cart.totalPriceAfterDiscount = undefined;
   return totalPrice;
+};
+
+// Populate the product of every cart item with what the storefront displays
+const populateCart = (cart) =>
+  cart.populate({
+    path: 'cartItems.product',
+    select: 'title imageCover price quantity',
+  });
+
+// Every cart endpoint answers with the same shape so the client can simply
+// replace its cart state with `data`.
+const sendCart = async (res, cart, message) => {
+  if (cart) await populateCart(cart);
+  res.status(200).json({
+    status: 'success',
+    ...(message && { message }),
+    numOfCartItems: cart ? cart.cartItems.length : 0,
+    data: cart || { cartItems: [], totalCartPrice: 0 },
+  });
 };
 
 // @desc    Add product to  cart
 // @route   POST /api/v1/cart
 // @access  Private/User
 exports.addProductToCart = asyncHandler(async (req, res, next) => {
-  const { productId, color } = req.body;
+  const { productId } = req.body;
+  const color = req.body.color || '';
   const product = await Product.findById(productId);
+  if (!product) {
+    return next(new ApiError(`No product for this id ${productId}`, 404));
+  }
 
   // 1) Get Cart for logged user
   let cart = await Cart.findOne({ user: req.user._id });
 
   if (!cart) {
     // create cart fot logged user with product
-    cart = await Cart.create({
+    cart = new Cart({
       user: req.user._id,
       cartItems: [{ product: productId, color, price: product.price }],
     });
@@ -38,10 +62,7 @@ exports.addProductToCart = asyncHandler(async (req, res, next) => {
     );
 
     if (productIndex > -1) {
-      const cartItem = cart.cartItems[productIndex];
-      cartItem.quantity += 1;
-
-      cart.cartItems[productIndex] = cartItem;
+      cart.cartItems[productIndex].quantity += 1;
     } else {
       // product not exist in cart,  push product to cartItems array
       cart.cartItems.push({ product: productId, color, price: product.price });
@@ -52,37 +73,22 @@ exports.addProductToCart = asyncHandler(async (req, res, next) => {
   calcTotalCartPrice(cart);
   await cart.save();
 
-  res.status(200).json({
-    status: 'success',
-    message: 'Product added to cart successfully',
-    numOfCartItems: cart.cartItems.length,
-    data: cart,
-  });
+  await sendCart(res, cart, 'Product added to cart successfully');
 });
 
 // @desc    Get logged user cart
 // @route   GET /api/v1/cart
 // @access  Private/User
-exports.getLoggedUserCart = asyncHandler(async (req, res, next) => {
+exports.getLoggedUserCart = asyncHandler(async (req, res) => {
+  // A user without a cart simply has an empty cart
   const cart = await Cart.findOne({ user: req.user._id });
-  if (!cart) {
-    return next(
-      new ApiError(`There is no cart for this user id : ${req.user._id}`, 404)
-    );
-  }
-  res.status(200).json({
-    status: 'success',
-    numOfCartItems: cart.cartItems.length,
-    data: cart,
-    totalCartPrice:cart.cartItems.totalCartPrice
-  });
+  await sendCart(res, cart);
 });
 
 // @desc    Remove specific cart item
 // @route   DELETE /api/v1/cart/:itemId
 // @access  Private/User
 exports.removeSpecificCartItem = asyncHandler(async (req, res, next) => {
-  console.log(req.params.itemId)
   const cart = await Cart.findOneAndUpdate(
     { user: req.user._id },
     {
@@ -90,15 +96,13 @@ exports.removeSpecificCartItem = asyncHandler(async (req, res, next) => {
     },
     { new: true }
   );
-  console.log(cart)
+  if (!cart) {
+    return next(new ApiError(`There is no cart for user ${req.user._id}`, 404));
+  }
   calcTotalCartPrice(cart);
-  cart.save();
+  await cart.save();
 
-  res.status(200).json({
-    status: 'success',
-    numOfCartItems: cart.cartItems.length,
-    data: cart,
-  });
+  await sendCart(res, cart);
 });
 
 // @desc    clear logged user cart
@@ -113,7 +117,10 @@ exports.clearCart = asyncHandler(async (req, res, next) => {
 // @route   PUT /api/v1/cart/:itemId
 // @access  Private/User
 exports.updateCartItemQuantity = asyncHandler(async (req, res, next) => {
-  const { quantity } = req.body;
+  const quantity = Number(req.body.quantity);
+  if (!Number.isInteger(quantity) || quantity < 1) {
+    return next(new ApiError('Quantity must be a positive integer', 400));
+  }
 
   const cart = await Cart.findOne({ user: req.user._id });
   if (!cart) {
@@ -124,9 +131,7 @@ exports.updateCartItemQuantity = asyncHandler(async (req, res, next) => {
     (item) => item._id.toString() === req.params.itemId
   );
   if (itemIndex > -1) {
-    const cartItem = cart.cartItems[itemIndex];
-    cartItem.quantity = quantity;
-    cart.cartItems[itemIndex] = cartItem;
+    cart.cartItems[itemIndex].quantity = quantity;
   } else {
     return next(
       new ApiError(`there is no item for this id :${req.params.itemId}`, 404)
@@ -134,14 +139,9 @@ exports.updateCartItemQuantity = asyncHandler(async (req, res, next) => {
   }
 
   calcTotalCartPrice(cart);
-
   await cart.save();
 
-  res.status(200).json({
-    status: 'success',
-    numOfCartItems: cart.cartItems.length,
-    data: cart,
-  });
+  await sendCart(res, cart);
 });
 
 // @desc    Apply coupon on logged user cart
@@ -160,6 +160,9 @@ exports.applyCoupon = asyncHandler(async (req, res, next) => {
 
   // 2) Get logged user cart to get total cart price
   const cart = await Cart.findOne({ user: req.user._id });
+  if (!cart) {
+    return next(new ApiError(`There is no cart for user ${req.user._id}`, 404));
+  }
 
   const totalPrice = cart.totalCartPrice;
 
@@ -172,9 +175,5 @@ exports.applyCoupon = asyncHandler(async (req, res, next) => {
   cart.totalPriceAfterDiscount = totalPriceAfterDiscount;
   await cart.save();
 
-  res.status(200).json({
-    status: 'success',
-    numOfCartItems: cart.cartItems.length,
-    data: cart,
-  });
+  await sendCart(res, cart);
 });

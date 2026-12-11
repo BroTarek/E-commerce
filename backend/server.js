@@ -8,7 +8,7 @@ const compression = require('compression');
 const rateLimit = require('express-rate-limit');
 const hpp = require('hpp');
 
-dotenv.config({ path: 'config.env' });
+dotenv.config({ path: path.join(__dirname, 'config.env') });
 const ApiError = require('./utils/apiError');
 const globalError = require('./middlewares/errorMiddleware');
 const dbConnection = require('./config/database');
@@ -22,9 +22,13 @@ dbConnection();
 // express app
 const app = express();
 
-// Enable other domains to access your application
-app.use(cors());
-app.options('*', cors());
+// Enable other domains to access your application.
+// CLIENT_URL can be a comma-separated list of allowed origins; unset allows all.
+const allowedOrigins = process.env.CLIENT_URL
+  ? process.env.CLIENT_URL.split(',').map((o) => o.trim())
+  : '*';
+app.use(cors({ origin: allowedOrigins }));
+app.options('*', cors({ origin: allowedOrigins }));
 
 // compress all responses
 app.use(compression());
@@ -37,23 +41,20 @@ app.post(
 );
 
 // Middlewares
-app.use(express.json({ limit: '20kb' }));// Update this line in server.js
+app.use(express.json({ limit: '20kb' }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
-
-// Remove this line (it's redundant with the above)
-// app.use(express.static(path.join(__dirname, 'uploads')));
 
 if (process.env.NODE_ENV === 'development') {
   app.use(morgan('dev'));
   console.log(`mode: ${process.env.NODE_ENV}`);
 }
 
-// Limit each IP to 100 requests per `window` (here, per 15 minutes)
+// Limit each IP to RATE_LIMIT_MAX requests per 15 minutes.
+// The storefront issues several requests per page, so the default is generous.
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100,
-  message:
-    'Too many accounts created from this IP, please try again after an hour',
+  max: Number(process.env.RATE_LIMIT_MAX) || 1000,
+  message: 'Too many requests from this IP, please try again later',
 });
 
 // Apply the rate limiting middleware to all requests
@@ -76,7 +77,7 @@ app.use(
 mountRoutes(app);
 
 app.all('*', (req, res, next) => {
-  next(new ApiError(`Can't find this route: ${req.originalUrl}`, 400));
+  next(new ApiError(`Can't find this route: ${req.originalUrl}`, 404));
 });
 
 // Global error handling middleware for express
@@ -84,7 +85,7 @@ app.use(globalError);
 
 const PORT = process.env.PORT || 8000;
 const server = app.listen(PORT, () => {
-  console.log(`App running running on port ${PORT}`);
+  console.log(`App running on port ${PORT}`);
 });
 
 // Handle rejection outside express

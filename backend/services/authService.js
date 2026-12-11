@@ -24,6 +24,8 @@ exports.signup = asyncHandler(async (req, res, next) => {
   // 2- Generate token
   const token = createToken(user._id);
 
+  // Never send the password hash back to the client
+  delete user._doc.password;
   res.status(201).json({ data: user, token });
 });
 

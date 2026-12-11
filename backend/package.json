@@ -1,11 +1,14 @@
 {
-  "name": "nodejs-ecommerce-api-v1",
+  "name": "ecommerce-backend",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "server.js",
   "scripts": {
+    "dev": "nodemon server.js",
     "start:dev": "nodemon server.js",
-    "start": "NODE_ENV=production node server.js"
+    "start": "NODE_ENV=production node server.js",
+    "seed": "node utils/dummyData/seeder.js -i",
+    "seed:destroy": "node utils/dummyData/seeder.js -d"
   },
   "keywords": [],
   "author": "",
@@ -44,6 +47,6 @@
     "prettier": "^2.5.1"
   },
   "engines": {
-    "node": "^16.13.0"
+    "node": ">=16.13.0"
   }
 }

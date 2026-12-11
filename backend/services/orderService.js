@@ -8,6 +8,12 @@ const Product = require('../models/productModel');
 const Cart = require('../models/cartModel');
 const Order = require('../models/orderModel');
 
+// Where Stripe sends the shopper back to: the storefront, not the API
+const clientUrl = (req) =>
+  process.env.CLIENT_URL
+    ? process.env.CLIENT_URL.split(',')[0].trim()
+    : `${req.protocol}://${req.get('host')}`;
+
 // @desc    create cash order
 // @route   POST /api/v1/orders/cartId
 // @access  Protected/User
@@ -150,8 +156,8 @@ exports.checkoutSession = asyncHandler(async (req, res, next) => {
       },
     ],
     mode: 'payment',
-    success_url: `${req.protocol}://${req.get('host')}/orders`,
-    cancel_url: `${req.protocol}://${req.get('host')}/cart`,
+    success_url: `${clientUrl(req)}/orders`,
+    cancel_url: `${clientUrl(req)}/cart`,
     customer_email: req.user.email,
     client_reference_id: req.params.cartId,
     metadata: req.body.shippingAddress,

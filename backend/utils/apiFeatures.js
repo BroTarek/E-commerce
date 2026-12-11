@@ -6,7 +6,7 @@ class ApiFeatures {
 
   filter() {
     const queryStringObj = { ...this.queryString };
-    const excludesFields = ['page', 'sort', 'limit', 'fields'];
+    const excludesFields = ['page', 'sort', 'limit', 'fields', 'keyword'];
     excludesFields.forEach((field) => delete queryStringObj[field]);
     // Apply filtration using [gte, gt, lte, lt]
     let queryStr = JSON.stringify(queryStringObj);
@@ -18,12 +18,11 @@ class ApiFeatures {
   }
 
   sort() {
-    if (this.queryString.sort) {
-      const sortBy = this.queryString.sort.split(',').join(' ');
-      this.mongooseQuery = this.mongooseQuery.sort(sortBy);
-    } else {
-      this.mongooseQuery = this.mongooseQuery.sort('-createAt');
-    }
+    const sortBy = this.queryString.sort
+      ? this.queryString.sort.split(',').join(' ')
+      : '-createdAt';
+    // Tie-break on _id so pages are stable when sort values are equal
+    this.mongooseQuery = this.mongooseQuery.sort(`${sortBy} _id`);
     return this;
   }
 
@@ -65,6 +64,7 @@ class ApiFeatures {
     pagination.currentPage = page;
     pagination.limit = limit;
     pagination.numberOfPages = Math.ceil(countDocuments / limit);
+    pagination.totalResults = countDocuments;
 
     // next page
     if (endIndex < countDocuments) {

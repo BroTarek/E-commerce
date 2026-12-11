@@ -62,14 +62,14 @@ exports.getAll = (Model, modelName = '') =>
     if (req.filterObj) {
       filter = req.filterObj;
     }
-    // Build query
-    const documentsCounts = await Model.countDocuments();
+    // Build the filtered query first so pagination counts only matching documents
     const apiFeatures = new ApiFeatures(Model.find(filter), req.query)
-      .paginate(documentsCounts)
       .filter()
-      .search(modelName)
-      .limitFields()
-      .sort();
+      .search(modelName);
+    const documentsCounts = await Model.countDocuments(
+      apiFeatures.mongooseQuery.getFilter()
+    );
+    apiFeatures.paginate(documentsCounts).limitFields().sort();
 
     // Execute query
     const { mongooseQuery, paginationResult } = apiFeatures;
